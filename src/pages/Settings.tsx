@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { db, DEFAULT_LOCATION, setSetting } from '../db';
+import { db, DEFAULT_LOCATION, setSetting, SYNCED_SETTINGS } from '../db';
+import { SyncCard } from './SyncCard';
 import { toCsv } from '../domain/csv';
 import { getPlant } from '../domain/plants';
 import type { Location } from '../domain/types';
@@ -61,7 +62,7 @@ export function Settings() {
       plantings: await db.plantings.toArray(),
       events: await db.events.toArray(),
       prepChecks: await db.prepChecks.toArray(),
-      settings: (await db.settings.toArray()).filter((s) => s.key !== 'forecast'),
+      settings: (await db.settings.toArray()).filter((s) => SYNCED_SETTINGS.has(s.key)),
     };
     download(`garden-backup-${data.exportedAt.slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json');
   }
@@ -127,9 +128,10 @@ export function Settings() {
         </p>
       </form>
 
+      <SyncCard />
+
       <section className="card">
         <h2>Your data</h2>
-        <p className="muted">Everything is stored on this device for now. Sync between phone and computer is the next step.</p>
         <div className="actions">
           <button onClick={exportCsv}>Export CSV</button>
           <button onClick={exportBackup}>Download backup</button>

@@ -7,6 +7,19 @@ export interface Setting {
   value: unknown;
 }
 
+/** A local change waiting to be sent to the server. Keyed `${kind}:${id}`. */
+export interface OutboxEntry {
+  key: string;
+  kind: SyncKind;
+  id: string;
+  queuedAt: number;
+}
+
+/** Tables that sync. Settings sync only the keys in SYNCED_SETTINGS. */
+export const SYNC_KINDS = ['spots', 'plantings', 'events', 'photos', 'prepChecks', 'settings'] as const;
+export type SyncKind = (typeof SYNC_KINDS)[number];
+export const SYNCED_SETTINGS = new Set(['location']);
+
 /**
  * Local database in the browser (IndexedDB). Every record carries a household
  * and author so cloud sync and family sharing can be added without migrating.
@@ -18,6 +31,7 @@ export class GardenDB extends Dexie {
   photos!: EntityTable<Photo, 'id'>;
   prepChecks!: EntityTable<PrepCheck, 'id'>;
   settings!: EntityTable<Setting, 'key'>;
+  outbox!: EntityTable<OutboxEntry, 'key'>;
 
   constructor(name = 'garden') {
     super(name);
@@ -28,6 +42,9 @@ export class GardenDB extends Dexie {
       photos: 'id',
       prepChecks: 'id',
       settings: 'key',
+    });
+    this.version(2).stores({
+      outbox: 'key, queuedAt',
     });
   }
 }

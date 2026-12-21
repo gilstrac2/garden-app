@@ -32,3 +32,17 @@ The build uses relative paths, so `dist/` can be served from any static host.
 - `src/domain/` planning logic with no UI: plant library, season engine, seed math, rotation, companions, alerts, care, prep checklists.
 - `src/pages/` screens: Today, Yard, Spot, Planting, Plants, Journal, Settings.
 - `src/db.ts` local database (Dexie).
+
+## Sync (Supabase)
+
+Phone and computer stay in step through a [Supabase](https://supabase.com) project.
+
+1. Create a Supabase project, open the SQL editor, and run `supabase/schema.sql` once.
+2. Put the project URL and publishable key in `.env.local` (or the host's build settings):
+   ```
+   VITE_SUPABASE_URL=https://<project>.supabase.co
+   VITE_SUPABASE_KEY=sb_publishable_...
+   ```
+3. In Supabase, under Authentication, set the Site URL to where the app is hosted, so confirmation emails link back to it.
+
+Each change is queued locally (the `outbox` table) and pushed within a few seconds; the app pulls changes every minute, on focus and when back online. Row level security limits every row to members of its household. Photos go to a private `photos` storage bucket and download on other devices the first time they're shown.

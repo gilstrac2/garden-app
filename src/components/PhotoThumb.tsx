@@ -1,10 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db } from '../db';
+import { sync } from '../sync/manager';
 
 export function PhotoThumb({ id, size = 72 }: { id: string; size?: number }) {
-  const photo = useLiveQuery(() => db.photos.get(id), [id]);
+  const photo = useLiveQuery(async () => (await db.photos.get(id)) ?? null, [id]);
   const [url, setUrl] = useState<string>();
+
+  // Photos taken on another device download the first time they are shown.
+  useEffect(() => {
+    if (photo === null) sync.fetchPhoto(id);
+  }, [photo, id]);
 
   useEffect(() => {
     if (!photo) return;
