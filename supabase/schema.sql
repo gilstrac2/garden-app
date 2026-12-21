@@ -102,3 +102,9 @@ create policy "members add photos" on storage.objects
 drop policy if exists "members replace photos" on storage.objects;
 create policy "members replace photos" on storage.objects
   for update using (bucket_id = 'photos' and public.is_member(((storage.foldername(name))[1])::uuid));
+
+-- Signed-in users reach these through the API; row level security above still applies.
+grant select, insert, update on public.records to authenticated;
+grant select on public.households, public.household_members to authenticated;
+grant execute on function public.ensure_household() to authenticated;
+grant execute on function public.is_member(uuid) to authenticated;
