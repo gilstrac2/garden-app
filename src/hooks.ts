@@ -10,6 +10,13 @@ export function useGardenLocation(): Location {
   return (row?.value as Location | undefined) ?? DEFAULT_LOCATION;
 }
 
+const NONE: string[] = [];
+
+export function useFavorites(): string[] {
+  const row = useLiveQuery(() => db.settings.get('favorites'), []);
+  return (row?.value as string[] | undefined) ?? NONE;
+}
+
 export function useToday(): string {
   const loc = useGardenLocation();
   return todayIn(loc.timezone);

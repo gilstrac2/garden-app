@@ -105,3 +105,9 @@ export function expectedHarvest(
   const [min, max] = plant.daysToMaturity;
   return { from: addDays(plantedOn, min), to: addDays(plantedOn, max) };
 }
+
+/** When the space frees up: the latest first harvest plus the picking season. Null for perennials. */
+export function bedFreeOn(plant: PlantSpecies, plantedOn: string): string | null {
+  const h = expectedHarvest(plant, plantedOn);
+  return h && addDays(h.to, (plant.harvestWeeks ?? 1) * 7);
+}

@@ -8,7 +8,9 @@ import { getPlant, VEGETABLES } from '../domain/plants';
 import { activeChecklists, prepCheckId } from '../domain/prep';
 import { ACTION_LABEL, expectedHarvest, seasonTasks, type SeasonAction, type SeasonTask } from '../domain/season';
 import type { CareTask } from '../domain/types';
-import { useForecast, useToday } from '../hooks';
+import { seedlingDates, seedlingLabel } from '../domain/seedlings';
+import { everyLabel, waterPlan } from '../domain/water';
+import { useFavorites, useForecast, useToday } from '../hooks';
 import { CARE_LABEL } from '../labels';
 
 export function Today() {
@@ -18,6 +20,9 @@ export function Today() {
   const plantings = useLiveQuery(() => db.plantings.where('status').equals('active').toArray(), []) ?? [];
   const events = useLiveQuery(() => db.events.toArray(), []) ?? [];
   const prepChecks = useLiveQuery(() => db.prepChecks.toArray(), []) ?? [];
+
+  const seedlings = useLiveQuery(() => db.seedlings.where('status').equals('active').toArray(), []) ?? [];
+  const favorites = useFavorites();
 
   const spotName = new Map(spots.map((s) => [s.id, s.name]));
   const plantingById = new Map(plantings.map((p) => [p.id, p]));
@@ -41,6 +46,17 @@ export function Today() {
     })
     .filter((x) => x !== null)
     .sort((a, b) => a.h.from.localeCompare(b.h.from));
+
+  const watering = spots
+    .filter((s) => s.irrigation === 'drip')
+    .map((s) => ({ s, plan: waterPlan(s, plantings, today, forecast?.days) }))
+    .filter((x) => x.plan?.minutes)
+    .sort((a, b) => a.s.name.localeCompare(b.s.name));
+  const trayDue = seedlings
+    .map((s) => ({ s, d: seedlingDates(s) }))
+    .filter(({ d }) => d.hardenOff <= addDays(today, 7))
+    .sort((a, b) => a.d.transplantOn.localeCompare(b.d.transplantOn));
+  const favoriteTasks = tasks.filter((t) => favorites.includes(t.plantId));
 
   const year = parseISODate(today).getUTCFullYear();
   const done = new Set(prepChecks.map((c) => c.id));
@@ -120,6 +136,47 @@ export function Today() {
         </ul>
       </section>
 
+      {watering.length > 0 && (
+        <section>
+          <h2>Timer settings this week</h2>
+          <ul className="list">
+            {watering.map(({ s, plan }) => (
+              <li key={s.id}>
+                <Link to={`/spot/${s.id}`}>
+                  <strong>{s.name}</strong>
+                  <div className="muted">
+                    {plan!.minutes} min {everyLabel(plan!.everyDays)}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {trayDue.length > 0 && (
+        <section>
+          <h2>Seedlings</h2>
+          <ul className="list">
+            {trayDue.map(({ s, d }) => (
+              <li key={s.id}>
+                <Link to="/trays">
+                  <strong>{seedlingLabel(s)}</strong>
+                  <div className="muted">
+                    {s.tray} ·{' '}
+                    {d.transplantOn <= today
+                      ? 'ready to transplant'
+                      : d.hardenOff <= today
+                        ? `harden off now, transplant ${formatDate(d.transplantOn)}`
+                        : `start hardening off ${formatDate(d.hardenOff)}`}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {harvestSoon.length > 0 && (
         <section>
           <h2>Ready to harvest</h2>
@@ -140,6 +197,20 @@ export function Today() {
 
       <section>
         <h2>Plant now</h2>
+        {favoriteTasks.length > 0 && (
+          <div className="card">
+            <strong>★ Your favorites</strong>
+            <ul className="plain">
+              {favoriteTasks.map((t) => (
+                <li key={`${t.plantId}:${t.action}`}>
+                  <Link to={`/plants/${t.plantId}`}>{t.plantName}</Link>: {ACTION_LABEL[t.action].toLowerCase()}{' '}
+                  {t.status === 'now' ? `until ${formatDate(t.end)}` : `from ${formatDate(t.start)}`}
+                </li>
+              ))}
+            </ul>
+            <Link to="/plan">See the 12-month plan</Link>
+          </div>
+        )}
         {nowTasks.length === 0 && <p className="muted">No planting windows are open this week.</p>}
         <TaskGroups tasks={nowTasks} today={today} />
         {soonTasks.length > 0 && (

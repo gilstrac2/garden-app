@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { GardenEvent, Location, Photo, Planting, PrepCheck, Spot } from './domain/types';
+import type { GardenEvent, Location, Photo, Planting, PrepCheck, Seedling, Spot } from './domain/types';
 import type { Forecast } from './domain/weather';
 
 export interface Setting {
@@ -16,9 +16,9 @@ export interface OutboxEntry {
 }
 
 /** Tables that sync. Settings sync only the keys in SYNCED_SETTINGS. */
-export const SYNC_KINDS = ['spots', 'plantings', 'events', 'photos', 'prepChecks', 'settings'] as const;
+export const SYNC_KINDS = ['spots', 'plantings', 'events', 'photos', 'prepChecks', 'settings', 'seedlings'] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
-export const SYNCED_SETTINGS = new Set(['location']);
+export const SYNCED_SETTINGS = new Set(['location', 'favorites']);
 
 /**
  * Local database in the browser (IndexedDB). Every record carries a household
@@ -30,6 +30,7 @@ export class GardenDB extends Dexie {
   events!: EntityTable<GardenEvent, 'id'>;
   photos!: EntityTable<Photo, 'id'>;
   prepChecks!: EntityTable<PrepCheck, 'id'>;
+  seedlings!: EntityTable<Seedling, 'id'>;
   settings!: EntityTable<Setting, 'key'>;
   outbox!: EntityTable<OutboxEntry, 'key'>;
 
@@ -45,6 +46,9 @@ export class GardenDB extends Dexie {
     });
     this.version(2).stores({
       outbox: 'key, queuedAt',
+    });
+    this.version(3).stores({
+      seedlings: 'id, status, spotId',
     });
   }
 }
@@ -80,6 +84,14 @@ export async function getSetting<T>(key: string, fallback: T): Promise<T> {
 
 export async function setSetting(key: string, value: unknown): Promise<void> {
   await db.settings.put({ key, value });
+}
+
+/** Adds or removes a favorite plant. */
+export async function toggleFavorite(plantId: string): Promise<void> {
+  await db.transaction('rw', db.settings, async () => {
+    const current = await getSetting<string[]>('favorites', []);
+    await setSetting('favorites', current.includes(plantId) ? current.filter((id) => id !== plantId) : [...current, plantId]);
+  });
 }
 
 export async function getLocation(): Promise<Location> {
