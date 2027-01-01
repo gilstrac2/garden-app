@@ -62,6 +62,7 @@ export function Settings() {
       plantings: await db.plantings.toArray(),
       events: await db.events.toArray(),
       prepChecks: await db.prepChecks.toArray(),
+      seedlings: await db.seedlings.toArray(),
       settings: (await db.settings.toArray()).filter((s) => SYNCED_SETTINGS.has(s.key)),
     };
     download(`garden-backup-${data.exportedAt.slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json');
@@ -73,11 +74,12 @@ export function Settings() {
       setMessage('That file is not a garden backup.');
       return;
     }
-    await db.transaction('rw', [db.spots, db.plantings, db.events, db.prepChecks, db.settings], async () => {
+    await db.transaction('rw', [db.spots, db.plantings, db.events, db.prepChecks, db.seedlings, db.settings], async () => {
       await db.spots.bulkPut(data.spots ?? []);
       await db.plantings.bulkPut(data.plantings ?? []);
       await db.events.bulkPut(data.events ?? []);
       await db.prepChecks.bulkPut(data.prepChecks ?? []);
+      await db.seedlings.bulkPut(data.seedlings ?? []);
       await db.settings.bulkPut(data.settings ?? []);
     });
     setMessage(`Imported ${data.spots?.length ?? 0} spots, ${data.plantings?.length ?? 0} plantings and ${data.events?.length ?? 0} entries. Photos are not included in backups.`);

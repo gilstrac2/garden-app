@@ -5,6 +5,8 @@ export interface DailyForecast {
   minF: number;
   maxF: number;
   windMph: number;
+  /** Reference evapotranspiration in inches; missing from forecasts saved by older versions. */
+  et0In?: number;
 }
 
 export interface Forecast {
@@ -17,9 +19,10 @@ export async function fetchForecast(loc: Location, fetchImpl: typeof fetch = fet
   const params = new URLSearchParams({
     latitude: String(loc.latitude),
     longitude: String(loc.longitude),
-    daily: 'temperature_2m_max,temperature_2m_min,wind_speed_10m_max',
+    daily: 'temperature_2m_max,temperature_2m_min,wind_speed_10m_max,et0_fao_evapotranspiration',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
+    precipitation_unit: 'inch',
     timezone: loc.timezone,
     forecast_days: '10',
   });
@@ -31,9 +34,14 @@ export async function fetchForecast(loc: Location, fetchImpl: typeof fetch = fet
       temperature_2m_max: number[];
       temperature_2m_min: number[];
       wind_speed_10m_max: number[];
+      et0_fao_evapotranspiration?: number[];
+    };
+    daily_units?: {
+      et0_fao_evapotranspiration?: string;
     };
   };
   const d = json.daily;
+  const toInches = json.daily_units?.et0_fao_evapotranspiration === 'inch' ? 1 : 1 / 25.4;
   return {
     fetchedAt: new Date().toISOString(),
     days: d.time.map((date, i) => ({
@@ -41,6 +49,7 @@ export async function fetchForecast(loc: Location, fetchImpl: typeof fetch = fet
       maxF: d.temperature_2m_max[i],
       minF: d.temperature_2m_min[i],
       windMph: d.wind_speed_10m_max[i],
+      et0In: d.et0_fao_evapotranspiration && d.et0_fao_evapotranspiration[i] * toInches,
     })),
   };
 }

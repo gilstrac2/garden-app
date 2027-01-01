@@ -5,6 +5,7 @@ import type {
   PlantingWindow,
   PlantSpecies,
 } from './types';
+import { withTraits } from './traits';
 
 /**
  * Planting windows for vegetables come from the University of Arizona
@@ -110,7 +111,7 @@ export const VEGETABLES: PlantSpecies[] = [
   veg({ id: 'cilantro', name: 'Cilantro', kind: 'herb', family: 'Apiaceae', windows: [w('S', '09-15', '02-15')], spacingIn: 6, daysToMaturity: [45, 70], germinationRate: 0.7, heatSensitive: true, tips: 'Bolts fast in heat; sow every 3 weeks.' }),
   veg({ id: 'parsley', name: 'Parsley', kind: 'herb', family: 'Apiaceae', windows: [w('S', '09-15', '02-15')], spacingIn: 8, daysToMaturity: [70, 90], germinationRate: 0.6, heatSensitive: true }),
   veg({ id: 'dill', name: 'Dill', kind: 'herb', family: 'Apiaceae', windows: [w('S', '09-15', '02-15')], spacingIn: 10, daysToMaturity: [40, 60], germinationRate: 0.65, heatSensitive: true }),
-].map((p) => ({ ...p, care: p.care ?? [VEGETABLE_WATER] }));
+].map((p) => withTraits({ ...p, care: p.care ?? [VEGETABLE_WATER] }));
 
 const CITRUS_CARE: CareRule[] = [
   { task: 'feed', onDates: ['02-14', '05-25', '09-01'], note: 'Arizona citrus rule: feed around Valentine\'s Day, Memorial Day and Labor Day.' },
@@ -162,7 +163,7 @@ export const LANDSCAPE: PlantSpecies[] = [
   perennial('rose', 'Rose', 'landscape', 'Other', { care: [{ task: 'water', everyDaysCool: 7, everyDaysHot: 3 }, { task: 'prune', onDates: ['01-15'] }, { task: 'feed', onDates: ['02-15', '09-15'] }] }),
   perennial('cactus', 'Cactus (other)', 'landscape', 'Other', { care: [{ task: 'water', everyDaysCool: 60, everyDaysHot: 21 }] }),
   perennial('landscape-other', 'Other landscape plant', 'landscape', 'Other'),
-];
+].map(withTraits);
 
 function houseplant(id: string, name: string, waterCool: number, waterHot: number, tips?: string): PlantSpecies {
   return {

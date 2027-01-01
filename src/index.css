@@ -363,3 +363,131 @@ button:disabled {
   color: var(--warn);
   font-size: 0.85rem;
 }
+
+.star {
+  border: none;
+  background: none;
+  font-size: 1.5rem;
+  color: var(--muted);
+  padding: 0 8px;
+}
+.star.on {
+  color: #b87a0a;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.chips > * {
+  flex-shrink: 0;
+}
+.chip.button {
+  color: var(--text);
+}
+
+.map-wrap {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.map-side {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+}
+.map {
+  display: grid;
+  gap: 2px;
+}
+.map .cell {
+  aspect-ratio: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: #fff;
+  position: relative;
+}
+.map .cell.trellis {
+  border: 2px dashed var(--text);
+}
+.map .cell.on {
+  outline: 3px solid #e0a526;
+  outline-offset: -1px;
+  z-index: 1;
+}
+.map .cell.shaded::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: repeating-linear-gradient(45deg, rgb(20 25 45 / 55%) 0 4px, rgb(20 25 45 / 25%) 4px 8px);
+}
+
+.crop {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.crop:last-child {
+  border-bottom: none;
+}
+.track {
+  position: relative;
+  height: 34px;
+  margin: 6px 0;
+  background: var(--bg);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.track .tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 3px;
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+.track .bar {
+  position: absolute;
+  height: 7px;
+  border-radius: 4px;
+}
+.track .bar.plant {
+  top: 15px;
+}
+.track .bar.harvest {
+  top: 24px;
+}
+.bar.plant,
+.key.plant {
+  background: var(--green);
+}
+.bar.harvest,
+.key.harvest {
+  background: #d08a1c;
+}
+.key {
+  display: inline-block;
+  width: 14px;
+  height: 7px;
+  border-radius: 4px;
+  margin-left: 8px;
+}
+
+.steps {
+  padding-left: 20px;
+}
+.steps li {
+  margin: 10px 0;
+}
+.steps li button {
+  margin-top: 6px;
+}
+input[type='range'] {
+  padding: 0;
+}

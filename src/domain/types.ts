@@ -74,10 +74,48 @@ export interface PlantSpecies {
   heatSensitive: boolean;
   care?: CareRule[];
   tips?: string;
+  /** Full-grown height in feet, off a trellis. */
+  heightFt?: number;
+  /** Climbs, or crops better when trained up a support. */
+  climbs?: boolean;
+  /** Hours of direct sun a day for a good crop. */
+  sunHours?: number;
+  /** Weeks of picking after the first harvest, before the space frees up. */
+  harvestWeeks?: number;
+  /** Weeks between repeat sowings, for crops worth sowing in rounds. */
+  repeatWeeks?: number;
 }
 
 export type SpotType = 'bed' | 'landscape' | 'container' | 'indoor';
 export type Sun = 'full' | 'part' | 'shade';
+
+/** Clock times as "HH:MM", 24-hour. */
+export interface SunWindow {
+  from: string;
+  to: string;
+}
+
+/** How a drip-irrigated spot is plumbed, used to work out run times. */
+export interface WaterSystem {
+  kind: 'garden-grid' | 'drip-tape' | 'other';
+  /** Drip tape: number of parallel lines and the length of each. */
+  lines?: number;
+  lineFt?: number;
+  emitterIn?: number;
+  /** Gallons per hour from one emitter. */
+  emitterGph?: number;
+  /** Flow of the whole spot measured at the tap; replaces the calculated flow. */
+  measuredGpm?: number;
+}
+
+/** A climbing support on a bed edge, or a line inside the bed. */
+export interface Trellis {
+  id: string;
+  /** `across` runs left to right and `down` top to bottom, in square number `at` (from 1). */
+  line: 'top' | 'bottom' | 'left' | 'right' | 'across' | 'down';
+  at?: number;
+  heightFt: number;
+}
 
 /** Fields every stored record carries, so family sharing can be added later. */
 export interface Owned {
@@ -96,6 +134,13 @@ export interface Spot extends Owned {
   irrigation: 'drip' | 'hand';
   widthFt?: number;
   lengthFt?: number;
+  /** Direct sun in the cool season (October to April) and hot season (May to September). */
+  sunCool?: SunWindow;
+  sunHot?: SunWindow;
+  /** Compass direction the top of the bed map points to, in degrees from north. */
+  topFacing?: number;
+  water?: WaterSystem;
+  trellises?: Trellis[];
   notes?: string;
   archived?: boolean;
 }
@@ -115,6 +160,28 @@ export interface Planting extends Owned {
   endedOn?: string;
   /** Overrides the library watering interval, in days. */
   waterEveryDays?: number;
+  /** One-foot squares it fills on the bed map, as "column,row" from 0. */
+  cells?: string[];
+  notes?: string;
+}
+
+/** Seeds of one crop started together in a tray, tracked until they go in a bed. */
+export interface Seedling extends Owned {
+  id: string;
+  /** Tray label; batches with the same label are shown together. */
+  tray: string;
+  plantId: string;
+  variety?: string;
+  sownOn: string;
+  seeds: number;
+  /** Seedlings alive now. Unset until the first count. */
+  alive?: number;
+  /** Plants already moved to beds. */
+  transplanted: number;
+  /** Bed it is meant for. */
+  spotId?: string;
+  status: PlantingStatus;
+  endedOn?: string;
   notes?: string;
 }
 

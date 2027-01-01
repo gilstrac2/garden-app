@@ -140,4 +140,17 @@ describe('sync engine', () => {
     await push(db, server.remote());
     expect(server.rows.has('spots:s1')).toBe(true);
   });
+
+  it('syncs seedling trays and favorites', async () => {
+    const server = new FakeServer();
+    const phone = device();
+    const laptop = device();
+    await phone.seedlings.add({ id: 'x', tray: 'Tray 1', plantId: 'tomato', sownOn: '2027-01-01', seeds: 12, transplanted: 0, status: 'active', ...owned });
+    await phone.settings.put({ key: 'favorites', value: ['tomato'] });
+    await settle();
+    await syncOnce(phone, server.remote());
+    await syncOnce(laptop, server.remote());
+    expect((await laptop.seedlings.get('x'))?.seeds).toBe(12);
+    expect((await laptop.settings.get('favorites'))?.value).toEqual(['tomato']);
+  });
 });

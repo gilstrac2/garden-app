@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { FavoriteStar } from '../components/FavoriteStar';
 import { companionsOf } from '../domain/companions';
 import { formatDate, parseISODate } from '../domain/dates';
 import { ALL_PLANTS, getPlant } from '../domain/plants';
@@ -7,16 +8,17 @@ import { FAMILY_LABEL } from '../domain/rotation';
 import { windowRange } from '../domain/season';
 import { defaultBuffer, seedsToStart } from '../domain/seedMath';
 import type { PlantKind } from '../domain/types';
-import { useToday } from '../hooks';
+import { useFavorites, useToday } from '../hooks';
 import { CARE_LABEL, KIND_LABEL, METHOD_LABEL } from '../labels';
 
 const KINDS: PlantKind[] = ['vegetable', 'herb', 'fruit', 'landscape', 'houseplant'];
 
 export function Plants() {
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<PlantKind | 'all'>('all');
+  const [kind, setKind] = useState<PlantKind | 'all' | 'favorites'>('all');
+  const favorites = useFavorites();
   const list = ALL_PLANTS.filter(
-    (p) => (kind === 'all' || p.kind === kind) && p.name.toLowerCase().includes(q.trim().toLowerCase()),
+    (p) => (kind === 'all' || (kind === 'favorites' ? favorites.includes(p.id) : p.kind === kind)) && p.name.toLowerCase().includes(q.trim().toLowerCase()),
   ).sort((a, b) => a.name.localeCompare(b.name));
 
   return (
@@ -24,12 +26,13 @@ export function Plants() {
       <h1>Plants</h1>
       <input className="search" type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="chips">
-        {(['all', ...KINDS] as const).map((k) => (
+        {(['all', 'favorites', ...KINDS] as const).map((k) => (
           <button key={k} className={kind === k ? 'chip on' : 'chip'} onClick={() => setKind(k)}>
-            {k === 'all' ? 'All' : KIND_LABEL[k]}
+            {k === 'all' ? 'All' : k === 'favorites' ? '★ Favorites' : KIND_LABEL[k]}
           </button>
         ))}
       </div>
+      {kind === 'favorites' && favorites.length === 0 && <p className="muted">No favorites yet. Tap the star beside a plant to add it.</p>}
       <ul className="list">
         {list.map((p) => (
           <li key={p.id}>
@@ -40,6 +43,7 @@ export function Plants() {
                 {p.daysToMaturity && p.annual ? ` · ${p.daysToMaturity[0]} to ${p.daysToMaturity[1]} days` : ''}
               </div>
             </Link>
+            <FavoriteStar plantId={p.id} name={p.name} />
           </li>
         ))}
       </ul>
@@ -65,7 +69,10 @@ export function PlantDetail() {
       <Link to="/plants" className="back">
         ← Plants
       </Link>
-      <h1>{plant.name}</h1>
+      <div className="section-head">
+        <h1>{plant.name}</h1>
+        <FavoriteStar plantId={plant.id} name={plant.name} />
+      </div>
       <p className="muted">
         {KIND_LABEL[plant.kind]} · {FAMILY_LABEL[plant.family]}
       </p>
@@ -90,6 +97,26 @@ export function PlantDetail() {
           <>
             <dt>Start indoors</dt>
             <dd>{plant.startIndoorsWeeks} weeks before transplanting</dd>
+          </>
+        )}
+        {plant.heightFt && (
+          <>
+            <dt>Height</dt>
+            <dd>
+              About {plant.heightFt} ft{plant.climbs ? ', climbs' : ''}
+            </dd>
+          </>
+        )}
+        {plant.sunHours && (
+          <>
+            <dt>Sun</dt>
+            <dd>{plant.sunHours} or more hours a day</dd>
+          </>
+        )}
+        {plant.repeatWeeks && (
+          <>
+            <dt>Sow again</dt>
+            <dd>every {plant.repeatWeeks} weeks for a steady harvest</dd>
           </>
         )}
         <dt>Frost</dt>

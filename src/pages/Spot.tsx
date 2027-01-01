@@ -1,15 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BedMap } from '../components/BedMap';
 import { EventForm } from '../components/EventForm';
 import { PlantPicker } from '../components/PlantPicker';
+import { WaterCard } from '../components/WaterCard';
 import { db, newId, stamp } from '../db';
 import { companionCheck } from '../domain/companions';
 import { formatDate, parseISODate } from '../domain/dates';
+import { bedSize, placementAdvice } from '../domain/layout';
 import { getPlant } from '../domain/plants';
 import { FAMILY_LABEL, rotationWarnings } from '../domain/rotation';
 import { plantsThatFit } from '../domain/seedMath';
-import type { Planting, PlantingMethod } from '../domain/types';
+import { sunNotes, sunWindowOn, windowHours, clockHours, formatHour } from '../domain/sun';
+import type { Planting, PlantingMethod, Spot } from '../domain/types';
 import { useToday } from '../hooks';
 import { METHOD_LABEL, SPOT_TYPE_LABEL, SUN_LABEL } from '../labels';
 import { SpotForm } from './Yard';
@@ -19,10 +23,12 @@ export function SpotPage() {
   const navigate = useNavigate();
   const spot = useLiveQuery(() => db.spots.get(id), [id]);
   const plantings = useLiveQuery(() => db.plantings.where('spotId').equals(id).toArray(), [id]) ?? [];
+  const today = useToday();
   const [mode, setMode] = useState<'none' | 'edit' | 'plant' | 'log'>('none');
 
   if (!spot) return <div className="page muted">Loading…</div>;
 
+  const sun = sunWindowOn(spot, today);
   const active = plantings.filter((p) => p.status === 'active');
   const history = plantings.filter((p) => p.status === 'done').sort((a, b) => b.plantedOn.localeCompare(a.plantedOn));
 
@@ -42,6 +48,12 @@ export function SpotPage() {
         {SPOT_TYPE_LABEL[spot.type]} · {SUN_LABEL[spot.sun]} · {spot.irrigation === 'drip' ? 'Drip' : 'Hand watered'}
         {spot.widthFt && spot.lengthFt ? ` · ${spot.widthFt} × ${spot.lengthFt} ft` : ''}
       </p>
+      {sun && (
+        <p>
+          Direct sun now: {formatHour(clockHours(sun.from))} to {formatHour(clockHours(sun.to))} ({Math.round(windowHours(sun).total * 10) / 10} hours,{' '}
+          {Math.round(windowHours(sun).afternoon * 10) / 10} of them after noon)
+        </p>
+      )}
       {spot.notes && <p>{spot.notes}</p>}
 
       <div className="actions">
@@ -55,15 +67,18 @@ export function SpotPage() {
       {mode === 'edit' && <SpotForm spotId={spot.id} onDone={() => setMode('none')} />}
       {mode === 'log' && <EventForm spotId={spot.id} onDone={() => setMode('none')} />}
       {mode === 'plant' && (
-        <PlantingForm spotId={spot.id} spotPlantings={plantings} widthFt={spot.widthFt} lengthFt={spot.lengthFt} onDone={() => setMode('none')} />
+        <PlantingForm spot={spot} spotPlantings={plantings} onDone={() => setMode('none')} />
       )}
+
+      {bedSize(spot) && spot.type !== 'indoor' && <BedMap spot={spot} plantings={active} />}
+      <WaterCard spot={spot} plantings={active} />
 
       <section>
         <h2>Growing now</h2>
         {active.length === 0 && <p className="muted">Nothing yet.</p>}
         <ul className="list">
           {active.map((p) => (
-            <PlantingRow key={p.id} p={p} />
+            <PlantingRow key={p.id} p={p} planned={p.plantedOn > today} />
           ))}
         </ul>
       </section>
@@ -88,7 +103,7 @@ export function SpotPage() {
   );
 }
 
-function PlantingRow({ p, showFamily }: { p: Planting; showFamily?: boolean }) {
+function PlantingRow({ p, showFamily, planned }: { p: Planting; showFamily?: boolean; planned?: boolean }) {
   const plant = getPlant(p.plantId);
   return (
     <li>
@@ -100,6 +115,7 @@ function PlantingRow({ p, showFamily }: { p: Planting; showFamily?: boolean }) {
         {p.count > 1 ? ` × ${p.count}` : ''}
         <div className="muted">
           {METHOD_LABEL[p.method]} {formatDate(p.plantedOn)} {parseISODate(p.plantedOn).getUTCFullYear()}
+          {planned ? ' · planned' : ''}
           {showFamily && plant ? ` · ${FAMILY_LABEL[plant.family]}` : ''}
         </div>
       </Link>
@@ -107,19 +123,8 @@ function PlantingRow({ p, showFamily }: { p: Planting; showFamily?: boolean }) {
   );
 }
 
-function PlantingForm({
-  spotId,
-  spotPlantings,
-  widthFt,
-  lengthFt,
-  onDone,
-}: {
-  spotId: string;
-  spotPlantings: Planting[];
-  widthFt?: number;
-  lengthFt?: number;
-  onDone: () => void;
-}) {
+function PlantingForm({ spot, spotPlantings, onDone }: { spot: Spot; spotPlantings: Planting[]; onDone: () => void }) {
+  const { widthFt, lengthFt } = spot;
   const today = useToday();
   const [plantId, setPlantId] = useState('');
   const [variety, setVariety] = useState('');
@@ -146,7 +151,7 @@ function PlantingForm({
     if (!plant) return;
     await db.plantings.add({
       id: newId(),
-      spotId,
+      spotId: spot.id,
       plantId: plant.id,
       variety: variety.trim() || undefined,
       count: Math.max(1, Number(count) || 1),
@@ -194,6 +199,12 @@ function PlantingForm({
               At {plant.spacingIn} in spacing, about {fit} fit in this {widthFt} × {lengthFt} ft spot.
             </p>
           )}
+          {spot.type !== 'indoor' && placementAdvice(plant, spot) && <p className="muted">{placementAdvice(plant, spot)}</p>}
+          {sunNotes(plant, spot, plantedOn).map((n) => (
+            <p key={n} className="warn">
+              {n}
+            </p>
+          ))}
           {rotation.map((r) => (
             <p key={r.previousPlantId + r.previousYear} className="warn">
               Rotation: {getPlant(r.previousPlantId)?.name} (same family) grew here in {r.previousYear}. Wait 3 years between{' '}
