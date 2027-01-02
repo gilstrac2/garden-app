@@ -1,5 +1,5 @@
 import { addDays, daysBetween, halfMonthEnd, onYear, parseISODate } from './dates';
-import type { PlantingWindow, PlantSpecies } from './types';
+import type { PlantingMethod, PlantingWindow, PlantSpecies } from './types';
 
 export type SeasonAction = 'start-indoors' | 'sow' | 'transplant' | 'plant-sets';
 
@@ -110,4 +110,12 @@ export function expectedHarvest(
 export function bedFreeOn(plant: PlantSpecies, plantedOn: string): string | null {
   const h = expectedHarvest(plant, plantedOn);
   return h && addDays(h.to, (plant.harvestWeeks ?? 1) * 7);
+}
+
+/** The usual way to plant a crop: seed when the calendar allows it. Perennials default to already growing. */
+export function usualMethod(plant: PlantSpecies): PlantingMethod | 'existing' {
+  if (!plant.annual) return 'existing';
+  const methods = plant.windows.flatMap((w) => w.methods);
+  if (methods.includes('S')) return 'S';
+  return methods.includes('T') ? 'T' : methods.includes('X') ? 'X' : 'S';
 }

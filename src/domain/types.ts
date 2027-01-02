@@ -108,6 +108,12 @@ export interface WaterSystem {
   measuredGpm?: number;
 }
 
+/** Bed corners in the photo as shares of its width and height: top left, top right, bottom right, bottom left. */
+export interface MapPhoto {
+  photoId: string;
+  corners: [number, number][];
+}
+
 /** A climbing support on a bed edge, or a line inside the bed. */
 export interface Trellis {
   id: string;
@@ -141,6 +147,8 @@ export interface Spot extends Owned {
   topFacing?: number;
   water?: WaterSystem;
   trellises?: Trellis[];
+  /** Photo or sketch shown under the bed map. */
+  mapPhoto?: MapPhoto;
   notes?: string;
   archived?: boolean;
 }

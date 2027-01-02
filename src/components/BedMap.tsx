@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MapPhotoEditor, QuickAdd, useMapPhoto } from './MapPhoto';
 import { db, newId } from '../db';
 import { companionCheck } from '../domain/companions';
 import { bedSize, cellKey, compassName, parseCell, plantsInSquares, squaresFor, trellisHeights, trellisLabel } from '../domain/layout';
@@ -38,7 +39,11 @@ export function BedMap({ spot, plantings }: { spot: Spot; plantings: Planting[] 
   const [shade, setShade] = useState(false);
   const [month, setMonth] = useState(parseISODate(today).getUTCMonth());
   const [hour, setHour] = useState(15);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [showPhoto, setShowPhoto] = useState(true);
   const size = bedSize(spot)!;
+  const { url: flat, missing } = useMapPhoto(spot.mapPhoto, size);
+  const underlay = showPhoto && !photoOpen ? flat : undefined;
 
   const ordered = [...plantings].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const color = new Map(ordered.map((p, i) => [p.id, COLORS[i % COLORS.length]]));
@@ -81,10 +86,26 @@ export function BedMap({ spot, plantings }: { spot: Spot; plantings: Planting[] 
     <section>
       <div className="section-head">
         <h2>Bed map</h2>
-        <button className="link" onClick={() => setEditing((e) => !e)}>
-          {editing ? 'Done' : 'Edit bed map'}
-        </button>
+        <div>
+          <button className="link" onClick={() => setPhotoOpen((o) => !o)}>
+            {photoOpen ? 'Close photo' : spot.mapPhoto ? 'Photo' : 'Add from photo'}
+          </button>{' '}
+          <button className="link" onClick={() => setEditing((e) => !e)}>
+            {editing ? 'Done' : 'Edit bed map'}
+          </button>
+        </div>
       </div>
+      {photoOpen && <MapPhotoEditor spot={spot} onDone={() => setPhotoOpen(false)} />}
+      {spot.mapPhoto && !photoOpen && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={showPhoto} onChange={(e) => setShowPhoto(e.target.checked)} />
+            Show the photo under the map
+          </label>
+          {showPhoto && missing && <p className="muted">The photo isn't on this device yet. Sign in to sync to download it, or add it again.</p>}
+          {showPhoto && <QuickAdd spot={spot} onAdded={setSelected} />}
+        </>
+      )}
       {editing && <MapSettings spot={spot} />}
 
       {plantings.length > 0 && (
@@ -103,7 +124,10 @@ export function BedMap({ spot, plantings }: { spot: Spot; plantings: Planting[] 
 
       <div className="map-wrap">
         <div className="map-side">{oriented ? `↑ ${compassName(spot.topFacing!)}` : 'top'}</div>
-        <div className="map" style={{ gridTemplateColumns: `repeat(${size.cols}, minmax(28px, 56px))` }}>
+        <div
+          className={underlay ? 'map photo' : 'map'}
+          style={{ gridTemplateColumns: `repeat(${size.cols}, minmax(28px, 56px))`, backgroundImage: underlay && `url(${underlay})` }}
+        >
           {Array.from({ length: size.rows * size.cols }, (_, i) => {
             const key = cellKey(i % size.cols, Math.floor(i / size.cols));
             const here = byCell.get(key) ?? [];
@@ -111,12 +135,13 @@ export function BedMap({ spot, plantings }: { spot: Spot; plantings: Planting[] 
             if (trellis.has(key)) classes.push('trellis');
             if (shaded?.has(key)) classes.push('shaded');
             if (current && here.includes(current)) classes.push('on');
-            const fill = here.map((p) => color.get(p.id)!);
+            const fill = here.map((p) => color.get(p.id)! + (underlay ? '99' : ''));
             return (
               <button
                 key={key}
                 className={classes.join(' ')}
                 aria-label={label(key)}
+                data-filled={fill.length ? '' : undefined}
                 title={label(key)}
                 style={fill.length ? { background: fill.length === 1 ? fill[0] : `linear-gradient(135deg, ${fill[0]} 50%, ${fill[1]} 50%)` } : undefined}
                 onClick={() => toggleCell(key)}
@@ -202,6 +227,14 @@ function Placement({ planting, byCell }: { planting: Planting; byCell: Map<strin
       {spacing
         ? `${planting.count} plant${planting.count === 1 ? '' : 's'} at ${spacing} in need ${squaresFor(planting.count, spacing)} squares. ${cells.length} picked, room for ${plantsInSquares(cells.length, spacing)}.`
         : `${cells.length} picked.`}
+      {spacing && plantsInSquares(cells.length, spacing) > planting.count && (
+        <button
+          className="link"
+          onClick={() => db.plantings.update(planting.id, { count: plantsInSquares(cells.length, spacing), updatedAt: new Date().toISOString() })}
+        >
+          Set to {plantsInSquares(cells.length, spacing)} plants
+        </button>
+      )}
       {poor.map((n) => (
         <span key={n.otherPlantId} className="warn-inline">
           {' '}

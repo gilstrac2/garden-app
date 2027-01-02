@@ -10,6 +10,7 @@ import { companionCheck } from '../domain/companions';
 import { formatDate, parseISODate } from '../domain/dates';
 import { bedSize, placementAdvice } from '../domain/layout';
 import { getPlant } from '../domain/plants';
+import { usualMethod } from '../domain/season';
 import { FAMILY_LABEL, rotationWarnings } from '../domain/rotation';
 import { plantsThatFit } from '../domain/seedMath';
 import { sunNotes, sunWindowOn, windowHours, clockHours, formatHour } from '../domain/sun';
@@ -71,6 +72,9 @@ export function SpotPage() {
       )}
 
       {bedSize(spot) && spot.type !== 'indoor' && <BedMap spot={spot} plantings={active} />}
+      {!bedSize(spot) && spot.type !== 'indoor' && (
+        <p className="muted">Press Edit and add a width (up to 40 ft) and length (up to 60 ft) to get a map of this spot and place plants from a photo.</p>
+      )}
       <WaterCard spot={spot} plantings={active} />
 
       <section>
@@ -142,8 +146,7 @@ function PlantingForm({ spot, spotPlantings, onDone }: { spot: Spot; spotPlantin
     setPlantId(id);
     const p = getPlant(id);
     if (!p) return;
-    const methods = p.windows.flatMap((w) => w.methods);
-    setMethod(p.annual ? (methods.includes('T') && !methods.includes('S') ? 'T' : methods.includes('X') && !methods.includes('S') ? 'X' : 'S') : 'existing');
+    setMethod(usualMethod(p));
   }
 
   async function save(e: React.FormEvent) {
