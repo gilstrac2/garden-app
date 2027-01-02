@@ -3,6 +3,7 @@ import { bedSize, placementAdvice, plantsInSquares, sideFacing, squaresFor, trel
 import { bedPlan, cropRounds } from './plan';
 import { ALL_PLANTS, getPlant } from './plants';
 import { seedlingDates } from './seedlings';
+import { cornersValid, squareToPhoto, type Point } from './rectify';
 import { heightOn, shadedCells, shadeNotes, sunNotes, sunPosition, windowHours } from './sun';
 import type { Location, Planting, Spot } from './types';
 import { flowGpm, PHOENIX_ETO_IN, TAPE_DEFAULTS, waterPlan } from './water';
@@ -201,5 +202,28 @@ describe('seedling trays', () => {
 
   it('handles crops with no transplant window', () => {
     expect(seedlingDates({ plantId: 'carrot', sownOn: '2027-01-01' })).toMatchObject({ transplantOn: '2027-02-12', windowEnds: undefined });
+  });
+});
+
+describe('bed photo', () => {
+  const angled: Point[] = [[0.3, 0.2], [0.7, 0.2], [0.95, 0.9], [0.05, 0.9]];
+
+  it('sends map corners to the corners picked in the photo', () => {
+    const map = squareToPhoto(angled);
+    const at: Point[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    at.forEach(([u, v], i) => {
+      expect(map(u, v)[0]).toBeCloseTo(angled[i][0]);
+      expect(map(u, v)[1]).toBeCloseTo(angled[i][1]);
+    });
+    // The middle of the bed is where the photo's diagonals cross, nearer the far edge.
+    const [x, y] = map(0.5, 0.5);
+    expect(x).toBeCloseTo(0.5);
+    expect(y).toBeCloseTo(0.2 + 0.7 * (0.4 / (0.4 + 0.9)));
+  });
+
+  it('rejects crossed or reversed corners', () => {
+    expect(cornersValid(angled)).toBe(true);
+    expect(cornersValid([angled[1], angled[0], angled[2], angled[3]])).toBe(false);
+    expect(cornersValid([...angled].reverse())).toBe(false);
   });
 });
